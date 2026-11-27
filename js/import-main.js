@@ -16,6 +16,7 @@ import { heightLutOf } from '../v2/js/evolution/looks.js';
 import { CLIMATE_LAYERS } from '../v2/js/evolution/climate-view.js';
 import { FARMING_LAYERS } from '../v2/js/evolution/farming-view.js';
 import { detailFromSlider } from './detail-scale.js';
+import { initHeightmapControls } from './heightmap-import/controls.js';
 import { showBuildError, describeFailure, holdControls } from './build-error.js';
 import { state } from './state.js';
 import { sliderTooltip, detailWarning, redrawFoldedSliders, sidePanel, buildOverlay } from './page-chrome.js';
@@ -132,6 +133,7 @@ pv.onPointer((e) => {
 
 // ── the heightmap: the file, its preview, Import (Earth's at first) ──
 const fileInput = $('heightmapFile'), previewCanvas = $('importPreview'), importBtn = $('importBtn');
+const encodingControls = initHeightmapControls();
 let gray = null, grayW = 0, grayH = 0;
 function loadImage(img, name) {
     grayW = img.width; grayH = img.height;
@@ -156,12 +158,14 @@ fileInput.addEventListener('change', (e) => {
 });
 importBtn.addEventListener('click', () => {
     if (!gray || building) return;
+    const heightmapEncoding = encodingControls.read();
+    if (!heightmapEncoding) return;
     building = 'import'; finisher.cancel();
     importBtn.disabled = true; importBtn.textContent = 'Importing…';
     reapplyBtn.disabled = true; reapplyBtn.classList.remove('ready');
     overlay.show(); panel.collapse();
     const g = new Uint8Array(gray);                                 // (a copy: the worker is handed it)
-    worker.postMessage({ cmd: 'importHeightmap', shared: true, N: detailFromSlider(v('sN')), jitter: +($('sJ')?.value ?? 0.75), grayscale: g, imageWidth: grayW, imageHeight: grayH, ...sculpt() }, [g.buffer]);
+    worker.postMessage({ cmd: 'importHeightmap', shared: true, N: detailFromSlider(v('sN')), jitter: +($('sJ')?.value ?? 0.75), grayscale: g, imageWidth: grayW, imageHeight: grayH, heightmapEncoding, ...sculpt() }, [g.buffer]);
 });
 { const img = new Image(); img.onload = () => { loadImage(img, 'Earth (default)'); importBtn.click(); }; img.src = 'assets/earth.png'; }
 

@@ -13,27 +13,72 @@ see [shared.md](shared.md). Back to the [README](../README.md).
 ## Your heightmap
 
 - A 2 : 1 equirectangular greyscale image: PNG, JPEG or WebP.
-- Black (0) is ocean; brighter is higher land, white 6 km.
+- Grey values at or below the selected sea-level threshold become water. Brighter land represents higher elevation.
+- The default sea-level threshold is 15, selected for the reference Earth image.
+- White represents the configured maximum elevation before terrain sculpting.
+- Images are decoded to 8-bit greyscale, even if the source file has higher precision. Lossless PNG is recommended.
 - Your image stays on your device: nothing is uploaded.
-- Generate's and Evolution's **Land heightmap** export (the sea black) re-imports here.
+- Generate's and Evolution's **Land heightmap** exports can be imported here, although exact elevation and coastline
+  reproduction depends on the import settings.
 - Imported worlds can't be shared with planet codes.
 
 ## What it does
 
 1. The image is laid onto the sphere at the Detail chosen and shaped by the sculpting sliders that shape an image
-   (Terrain warp, Smoothing, Ridge sharpening): the first picture.
+   (Terrain warp, Smoothing, Ridge sharpening), plus the existing detail noise and soil creep passes: the first picture.
 2. Evolution's finish then runs on it in the background (`v2/js/finish/finish.js`; plans/SHARED_CORE_PLAN.md U4): the
-   climate, the rivers routed — and carved as deep as the erosion sliders ask, by the climate's runoff (at their
-   defaults, 0, not at all: the map as drawn) — lakes, the last ice age, dunes and loess, the land's cover (the Satellite
-   view, with clouds) and its food. An imported map has no plates and no history, so no Plates or Geology view.
+   climate, the rivers routed and carved as deep as the erosion sliders ask, lakes, the last ice age, dunes and loess,
+   the land's cover (the Satellite view, with clouds) and its food. An imported map has no plates and no history,
+   so no Plates or Geology view.
 
 ## Controls
 
-- **Detail**: how finely the image is laid onto the sphere, from Coarse to Fine (204,000 regions by default), then
-  **Import**.
+- **Elevation encoding**: Orogen legacy uses the original nonlinear elevation scale. Linear elevation maps grey values
+  above the sea-level threshold proportionally to physical elevation.
+- **Sea level**: an integer from 0 to 254, defaulting to 15. Adjust using the slider or numeric input. Both controls
+  remain synchronized. Switching encoding retains the selected threshold.
+- **Maximum elevation**: the physical elevation represented by white, in metres. Fixed at 6,000 m in legacy mode
+  and adjustable from 1 to 6,000 m in linear mode.
+- **Detail**: how finely the image is laid onto the sphere, from Coarse to Fine (204,000 regions by default).
+- **Import**: applies the selected image and elevation settings to a new simulation.
 - **Terrain sculpting**: Terrain warp, Smoothing and Ridge sharpening shape the image; Glacial, Hydraulic and Thermal
-  Erosion are read by the finish's carving (how far fjords reach, how long its rivers work, how gentle the valley sides
-  are). All at 0 by default, so your map is used as drawn. **Reapply** shapes and finishes it again.
-- **Climate**: **Temperature** (−30 to +30 W/m²) and **Precipitation** (±50 %), as on Generate; releasing either finishes
-  the map again.
+  Erosion are read by the finish's carving. All at 0 by default; the existing detail noise and soil creep still run.
+  **Reapply** shapes and finishes the existing imported terrain again without changing its elevation encoding.
+- **Climate**: Temperature (−30 to +30 W/m²) and Precipitation (±50 %); releasing either finishes the map again.
 - The layer tabs are Terrain, Satellite, Climate, Food and Heightmap.
+
+## Elevation limitations
+
+Orogen's internal elevation conversion caps land heights at 6,000 m. This is a simulation limitation, not the actual
+maximum elevation of Earth.
+
+The maximum elevation setting corresponds to an input grey value of 255. Images whose brightest pixels are darker
+than white will have a lower decoded maximum elevation.
+
+Increasing the sea-level threshold also rescales the remaining land elevations. Matching Earth's land coverage does
+not necessarily reproduce its exact coastlines or physical elevations.
+
+Neither encoding reconstructs bathymetry or below-sea-level land. Ocean depth retains the existing simulation
+behaviour. Mesh sampling and post-processing can alter the original coastline and elevation.
+
+## Import implementation (fork)
+
+The import worker accepts an optional `heightmapEncoding` settings object on its `importHeightmap` message.
+
+For backward compatibility, omitting the settings retains the original legacy interpretation with sea level 1.
+The decoder's fallback sea-level threshold in linear mode is 0. The Import page explicitly supplies its selected
+settings, initially using sea level 15.
+
+The implementation is separated into:
+
+- `js/heightmap-import/config.js`: configuration validation.
+- `js/heightmap-import/elevation.js`: elevation decoding.
+- `js/heightmap-import/sampling.js`: spherical raster sampling.
+- `js/heightmap-import/controls.js`: interface controls and selected settings.
+- `heightmap-encoding.css`: import-specific field styling.
+
+## Testing
+
+Run `node --test tuning/climate/test-heightmap-import.mjs` to test the conversion and sampling.
+
+Run `node --test tuning/climate/test-heightmap-controls.mjs` to test the interface control logic.

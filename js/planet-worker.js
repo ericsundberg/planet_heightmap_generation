@@ -1,3 +1,4 @@
+
 // The worker behind Generate and Import (plans/SHARED_CORE_PLAN.md): Generate's present-day world — its pieces
 // (the plates the sliders and Ctrl-click shape) grouped into plates that move, its past in closed form and its ground on
 // Generate's mesh (v2/js/present/) — or an imported heightmap's ground; each sent to the page as its first picture with the
@@ -14,6 +15,7 @@ import { warpTerrain, smoothElevation, sharpenRidges, applySoilCreep, applyDetai
 import { applyPlatePhysics } from './plate-physics.js';
 import { DETAIL_NOISE_DAMPEN_STRENGTH } from './terrain-config.js';
 import { elevToHeightKm } from './color-map.js';
+import { sampleHeightmap } from './heightmap-import/sampling.js';
 import { buildPresentPlates, classifyBoundaries, arrowAnchors, cellLandNow, motionsOf } from '../v2/js/present/plates.js';
 import { presentLayout } from '../v2/js/present/layout.js';
 import { presentWorld, presentTerrainMesh, presentGroundOf, presentTerrainOverrides, uneditedLayout } from '../v2/js/present/world.js';
@@ -198,25 +200,6 @@ function handleEditRecompute(data) {
 // shaped by the sliders that shape an image (Terrain Warp, Smoothing, Ridge Sharpening: terrain-post.js), as the first
 // picture — then Evolution's finish erodes it by its climate (the erosion sliders read there), with the carving's inputs
 // of ground with no history (synthesize.js plainCarveInputs) and no Frame: no rocks ──
-/** Bilinear interpolation with equirectangular wrapping. */
-function sampleBilinear(pixels, imgW, imgH, px, py) {
-    py = Math.max(0, Math.min(py, imgH - 1));
-    const x0 = Math.floor(px), y0 = Math.floor(py), x1 = (x0 + 1) % imgW, y1 = Math.min(y0 + 1, imgH - 1), fx = px - x0, fy = py - y0;
-    const xa = ((x0 % imgW) + imgW) % imgW;
-    return pixels[y0 * imgW + xa] * (1 - fx) * (1 - fy) + pixels[y0 * imgW + x1] * fx * (1 - fy) + pixels[y1 * imgW + xa] * (1 - fx) * fy + pixels[y1 * imgW + x1] * fx * fy;
-}
-/** Grey 0–255 → Generate's elevation: 0 the sea floor; 1–255 the inverse of 6·t², so grey maps linearly to km (white 6 km). */
-const greyToElevation = (v) => (v < 1 ? -0.5 : Math.sqrt((v - 1) / 254));
-/** An equirectangular grey heightmap sampled onto the mesh's regions. */
-function sampleHeightmap(mesh, r_xyz, image, imgW, imgH) {
-    const elev = new Float32Array(mesh.numRegions);
-    for (let r = 0; r < mesh.numRegions; r++) {
-        const x = r_xyz[3 * r], y = r_xyz[3 * r + 1], z = r_xyz[3 * r + 2];
-        const lat = Math.asin(Math.max(-1, Math.min(1, y))), lon = Math.atan2(x, z);
-        elev[r] = greyToElevation(sampleBilinear(image, imgW, imgH, (lon / Math.PI + 1) * 0.5 * imgW, (0.5 - lat / Math.PI) * imgH));
-    }
-    return elev;
-}
 /** The image's own shape: warped, smoothed, a little detail, its ridges sharpened, its slopes crept (its erosion the finish's). */
 function shapeImported(mesh, r_xyz, elev, data, seed) {
     if (data.terrainWarp > 0) warpTerrain(mesh, elev, r_xyz, seed, data.terrainWarp);
@@ -236,7 +219,7 @@ function importGround(data, again = false) {
         const seed = data.seed ?? Math.floor(Math.random() * SEED_MAX);
         const { mesh, r_xyz } = buildSphere(data.N, data.jitter, makeRng(seed));
         progress(25, 'Sampling heightmap…');
-        W = { mesh, r_xyz, seed, imported: sampleHeightmap(mesh, r_xyz, data.grayscale, data.imageWidth, data.imageHeight) };
+        W = { mesh, r_xyz, seed, imported: sampleHeightmap(mesh, r_xyz, data.grayscale, data.imageWidth, data.imageHeight, data.heightmapEncoding) };
     }
     progress(50, 'Shaping the ground…');
     const { mesh, r_xyz, seed } = W, elev = new Float32Array(W.imported);
