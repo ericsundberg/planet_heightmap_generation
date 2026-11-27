@@ -17,6 +17,7 @@ import { CLIMATE_LAYERS } from '../v2/js/evolution/climate-view.js';
 import { FARMING_LAYERS } from '../v2/js/evolution/farming-view.js';
 import { detailFromSlider } from './detail-scale.js';
 import { initHeightmapControls } from './heightmap-import/controls.js';
+import { initImageLoader } from './heightmap-import/image-loader.js';
 import { showBuildError, describeFailure, holdControls } from './build-error.js';
 import { state } from './state.js';
 import { sliderTooltip, detailWarning, redrawFoldedSliders, sidePanel, buildOverlay } from './page-chrome.js';
@@ -61,7 +62,7 @@ const climateOptions = () => ({ greenhouseWm2: v('sTmp'), precipScale: Math.max(
 function failed(message) {
     console.error('[import] failed:', message);
     building = null; overlay.active = false; holdControls(false);
-    importBtn.disabled = !gray; importBtn.textContent = 'Import';
+    importBtn.disabled = !imageLoader.raster; importBtn.textContent = 'Import';
     showBuildError(describeFailure(message, 'import this heightmap'), message);
 }
 function received(msg) {
@@ -69,7 +70,7 @@ function received(msg) {
     world = { version: ++version, seed: msg.seed, tMesh: meshFromArrays(sh.mesh), meshArrays: sh.mesh, heightKm: sh.heightKm, shade: sh.shade, finishJob: sh.finish, fin: null, finishing: null, problem: null, n: sh.mesh.numCells };
     building = null; dirty = true;
     pv.forget();                                         // (the old world's finished moment let go)
-    importBtn.disabled = false; importBtn.textContent = 'Import';
+    importBtn.disabled = !imageLoader.raster; importBtn.textContent = 'Import';
     reapplyBtn.classList.remove('spinning');
     overlay.hide();
     $('stats').innerHTML = `Regions: ${world.n.toLocaleString()}` + (msg._workerTotal ? `<br>First picture in ${(msg._workerTotal / 1000).toFixed(1)} s` : '');
@@ -132,32 +133,12 @@ pv.onPointer((e) => {
 });
 
 // ── the heightmap: the file, its preview, Import (Earth's at first) ──
-const fileInput = $('heightmapFile'), previewCanvas = $('importPreview'), importBtn = $('importBtn');
+const importBtn = $('importBtn');
 const encodingControls = initHeightmapControls();
-let gray = null, grayW = 0, grayH = 0;
-function loadImage(img, name) {
-    grayW = img.width; grayH = img.height;
-    const off = document.createElement('canvas'); off.width = grayW; off.height = grayH;
-    const octx = off.getContext('2d'); octx.drawImage(img, 0, 0);
-    const pw = Math.min(grayW, 400), ph = Math.round(pw * grayH / grayW);
-    previewCanvas.width = pw; previewCanvas.height = ph; previewCanvas.getContext('2d').drawImage(img, 0, 0, pw, ph); previewCanvas.style.display = 'block';
-    $('importDims').textContent = `${grayW} × ${grayH}`; $('importDims').style.display = 'block';
-    if ($('importExpect')) $('importExpect').style.display = 'block';
-    const d = octx.getImageData(0, 0, grayW, grayH).data;
-    gray = new Uint8Array(grayW * grayH);
-    for (let i = 0; i < gray.length; i++) gray[i] = Math.round(0.299 * d[4 * i] + 0.587 * d[4 * i + 1] + 0.114 * d[4 * i + 2]);
-    $('importFileName').textContent = name;
-    importBtn.disabled = false;
-}
-fileInput.addEventListener('change', (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => { const img = new Image(); img.onload = () => loadImage(img, file.name); img.src = ev.target.result; };
-    reader.readAsDataURL(file);
-});
+const imageLoader = initImageLoader({ canSelect: () => !building });
 importBtn.addEventListener('click', () => {
-    if (!gray || building) return;
+    if (!imageLoader.raster || building) return;
+    const { gray, width: grayW, height: grayH } = imageLoader.raster;
     const heightmapEncoding = encodingControls.read();
     if (!heightmapEncoding) return;
     building = 'import'; finisher.cancel();
@@ -167,7 +148,7 @@ importBtn.addEventListener('click', () => {
     const g = new Uint8Array(gray);                                 // (a copy: the worker is handed it)
     worker.postMessage({ cmd: 'importHeightmap', shared: true, N: detailFromSlider(v('sN')), jitter: +($('sJ')?.value ?? 0.75), grayscale: g, imageWidth: grayW, imageHeight: grayH, heightmapEncoding, ...sculpt() }, [g.buffer]);
 });
-{ const img = new Image(); img.onload = () => { loadImage(img, 'Earth (default)'); importBtn.click(); }; img.src = 'assets/earth.png'; }
+void imageLoader.loadDefault();
 
 // ── the sliders: Detail, the sculpting (Reapply), the climate (the finish again) ──
 const reapplyBtn = $('reapplyBtn'), SCULPT = ['sTw', 'sS', 'sGl', 'sHEr', 'sTEr', 'sRs'];

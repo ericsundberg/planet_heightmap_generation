@@ -39,6 +39,8 @@ see [shared.md](shared.md). Back to the [README](../README.md).
   remain synchronized. Switching encoding retains the selected threshold.
 - **Maximum elevation**: the physical elevation represented by white, in metres. Fixed at 6,000 m in legacy mode
   and adjustable from 1 to 6,000 m in linear mode.
+- **Choose image**: opens and prepares an image locally. A loading indicator and status message remain visible
+  during preparation. Failed images produce an error and cannot be imported. Choose another image or retry.
 - **Detail**: how finely the image is laid onto the sphere, from Coarse to Fine (204,000 regions by default).
 - **Import**: applies the selected image and elevation settings to a new simulation.
 - **Terrain sculpting**: Terrain warp, Smoothing and Ridge sharpening shape the image; Glacial, Hydraulic and Thermal
@@ -75,6 +77,8 @@ The implementation is separated into:
 - `js/heightmap-import/elevation.js`: elevation decoding.
 - `js/heightmap-import/sampling.js`: spherical raster sampling.
 - `js/heightmap-import/controls.js`: interface controls and selected settings.
+- `js/heightmap-import/image-raster.js`: grayscale extraction and preview preparation.
+- `js/heightmap-import/image-loader.js`: image loading, progress feedback and error handling.
 - `heightmap-encoding.css`: import-specific field styling.
 
 ## Testing
@@ -82,3 +86,5 @@ The implementation is separated into:
 Run `node --test tuning/climate/test-heightmap-import.mjs` to test the conversion and sampling.
 
 Run `node --test tuning/climate/test-heightmap-controls.mjs` to test the interface control logic.
+
+Run `node --test tuning/climate/test-heightmap-image.mjs` to test image-loading behavior.

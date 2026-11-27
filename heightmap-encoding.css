@@ -29,3 +29,26 @@
 .heightmap-encoding .import-hint {
     color: var(--muted);
 }
+
+.import-load-status {
+    color: var(--ink);
+    font-size: 12px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.import-load-status:not(:empty) {
+    margin-bottom: var(--space-2);
+}
+
+.import-load-progress {
+    width: 100%;
+    accent-color: var(--ink);
+    margin-bottom: var(--space-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .import-load-progress {
+        display: none;
+    }
+}

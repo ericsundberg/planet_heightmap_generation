@@ -65,7 +65,6 @@
         <div id="sidebarHeader">
             <div>
                 <h2>Import</h2>
-                <div class="sub">Your own landmass, its climate</div>
             </div>
             <button id="sidebarToggle" title="Collapse panel" aria-label="Collapse panel" aria-expanded="true">&#x00AB;</button>
         </div>
@@ -82,6 +81,8 @@
                     <input type="file" id="heightmapFile" class="visually-hidden" accept="image/png,image/jpeg,image/webp">
                     <div id="importFileName" class="import-file-name"></div>
                 </div>
+                <div id="importLoadStatus" class="import-load-status" role="status" aria-atomic="true"></div>
+                <progress id="importLoadProgress" class="import-load-progress" aria-label="Image preparation progress" hidden></progress>
                 <canvas id="importPreview" class="import-preview" style="display:none"></canvas>
                 <div id="importDims" class="import-dims" style="display:none"></div>
                 <div class="import-hint">Use a 2:1 equirectangular greyscale image. Brighter land represents higher elevation.</div>
