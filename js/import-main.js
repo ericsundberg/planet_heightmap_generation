@@ -18,6 +18,7 @@ import { FARMING_LAYERS } from '../v2/js/evolution/farming-view.js';
 import { detailFromSlider } from './detail-scale.js';
 import { initHeightmapControls } from './heightmap-import/controls.js';
 import { initImportSeedControls } from './heightmap-import/seed-controls.js';
+import { initTerrainControls } from './heightmap-import/terrain-controls.js';
 import { initImageLoader } from './heightmap-import/image-loader.js';
 import { initHeightmapPreview } from './heightmap-import/preview.js';
 import { showBuildError, describeFailure, holdControls } from './build-error.js';
@@ -58,7 +59,7 @@ function startWorker() {
 }
 startWorker();
 const v = (id) => +($(id)?.value ?? 0);
-const sculpt = () => ({ terrainWarp: v('sTw'), smoothing: v('sS'), glacialErosion: v('sGl'), hydraulicErosion: v('sHEr'), thermalErosion: v('sTEr'), ridgeSharpening: v('sRs') });
+const sculpt = () => terrainControls.read();
 const climateOptions = () => ({ greenhouseWm2: v('sTmp'), precipScale: Math.max(0, 1 + 0.5 * v('sPrc')) });
 
 function failed(message) {
@@ -155,10 +156,17 @@ importBtn.addEventListener('click', () => {
     const g = new Uint8Array(gray);                                 // (a copy: the worker is handed it)
     worker.postMessage({ cmd: 'importHeightmap', shared: true, N: detailFromSlider(v('sN')), jitter: +($('sJ')?.value ?? 0.75), grayscale: g, imageWidth: grayW, imageHeight: grayH, heightmapEncoding, seed, ...sculpt() }, [g.buffer]);
 });
-void imageLoader.loadDefault();
 
 // ── the sliders: Detail, the sculpting (Reapply), the climate (the finish again) ──
 const reapplyBtn = $('reapplyBtn'), SCULPT = ['sTw', 'sS', 'sGl', 'sHEr', 'sTEr', 'sRs'];
+const terrainControls = initTerrainControls({
+    onChange: () => {
+        if (world && !building) {
+            reapplyBtn.disabled = false;
+            reapplyBtn.classList.add('ready');
+        }
+    }
+});
 for (const s of ['sN', ...SCULPT, 'sTmp', 'sPrc']) {
     const slider = $(s);
     if (!slider) continue;
@@ -180,6 +188,8 @@ reapplyBtn.addEventListener('click', () => {
     building = 'reapply'; finisher.cancel();
     worker.postMessage({ cmd: 'reapply', ...sculpt() });
 });
+
+void imageLoader.loadDefault();
 
 // ── the export: Evolution's panel and maps, from the finished heightmap ──
 const exportPanel = initEvolutionExport({

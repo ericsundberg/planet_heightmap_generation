@@ -11,9 +11,8 @@ import { SEED_MAX } from './planet-code.js';
 import { setDelaunator, buildSphere } from './sphere-mesh.js';
 import { generateCoarsePlates, projectCoarsePlates } from './coarse-plates.js';
 import { smoothAndReconnectPlates } from './plates.js';
-import { warpTerrain, smoothElevation, sharpenRidges, applySoilCreep, applyDetailNoise } from './terrain-post.js';
+import { shapeImported } from './heightmap-import/shape.js';
 import { applyPlatePhysics } from './plate-physics.js';
-import { DETAIL_NOISE_DAMPEN_STRENGTH } from './terrain-config.js';
 import { elevToHeightKm } from './color-map.js';
 import { sampleHeightmap } from './heightmap-import/sampling.js';
 import { validateImportSeed } from './heightmap-import/seed.js';
@@ -201,16 +200,6 @@ function handleEditRecompute(data) {
 // shaped by the sliders that shape an image (Terrain Warp, Smoothing, Ridge Sharpening: terrain-post.js), as the first
 // picture — then Evolution's finish erodes it by its climate (the erosion sliders read there), with the carving's inputs
 // of ground with no history (synthesize.js plainCarveInputs) and no Frame: no rocks ──
-/** The image's own shape: warped, smoothed, a little detail, its ridges sharpened, its slopes crept (its erosion the finish's). */
-function shapeImported(mesh, r_xyz, elev, data, seed) {
-    if (data.terrainWarp > 0) warpTerrain(mesh, elev, r_xyz, seed, data.terrainWarp);
-    const sea = new Uint8Array(mesh.numRegions);
-    for (let r = 0; r < sea.length; r++) if (elev[r] <= 0) sea[r] = 1;
-    if (data.smoothing > 0) smoothElevation(mesh, elev, sea, Math.round(1 + data.smoothing * 4), 0.2 + data.smoothing * 0.5);
-    applyDetailNoise(mesh, r_xyz, elev, sea, seed, { dampenField: null, dampenStrength: DETAIL_NOISE_DAMPEN_STRENGTH, amplitudeField: null });
-    if (data.ridgeSharpening > 0) sharpenRidges(mesh, elev, sea, Math.round(1 + data.ridgeSharpening * 3), data.ridgeSharpening * 0.08);
-    applySoilCreep(mesh, elev, sea, 3, 0.1125);
-}
 const IMPORT_SIM_CELLS = 20000;
 let importSim = null;
 function importGround(data, again = false) {

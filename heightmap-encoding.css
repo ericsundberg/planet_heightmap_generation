@@ -88,3 +88,9 @@
     padding: 0 var(--space-2);
     font-size: 12px;
 }
+
+.heightmap-preserve-toggle {
+    min-height: var(--size-touch);
+    color: var(--ink);
+    font-size: 13px;
+}
