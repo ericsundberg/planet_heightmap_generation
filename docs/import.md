@@ -46,6 +46,9 @@ see [shared.md](shared.md). Back to the [README](../README.md).
   uses a bounded raster. Changes to elevation settings update the preview without running the simulation.
   Elevation brightness uses a fixed 0 to 6,000 m scale. Statistics describe the source before mesh sampling
   and terrain sculpting, not the finished planet.
+- **Import seed**: an integer from 0 to 2,147,483,645, defaulting to 1234. The seed controls the sphere mesh
+  and seeded terrain processing. Randomize selects a different seed. Changes apply on Import, while Reapply
+  retains the original seed. The applied-seed label identifies the current imported terrain.
 - **Detail**: how finely the image is laid onto the sphere, from Coarse to Fine (204,000 regions by default).
 - **Import**: applies the selected image and elevation settings to a new simulation.
 - **Terrain sculpting**: Terrain warp, Smoothing and Ridge sharpening shape the image; Glacial, Hydraulic and Thermal
@@ -70,7 +73,12 @@ behaviour. Mesh sampling and post-processing can alter the original coastline an
 
 ## Import implementation (fork)
 
-The import worker accepts an optional `heightmapEncoding` settings object on its `importHeightmap` message.
+The import worker accepts an optional `heightmapEncoding` settings object and a numeric `seed` on its
+`importHeightmap` message. Omitting the seed now defaults to 1234 instead of selecting a random seed.
+
+Repeating an import with the same decoded image, seed, Detail, elevation settings, sculpting settings, climate
+settings and software version is intended to reproduce the same world. Exact equivalence across different
+browsers, hardware and software versions is not guaranteed. Changing the seed does not change the source preview.
 
 For backward compatibility, omitting the settings retains the original legacy interpretation with sea level 1.
 The decoder's fallback sea-level threshold in linear mode is 0. The Import page explicitly supplies its selected
@@ -87,6 +95,8 @@ The implementation is separated into:
 - `js/heightmap-import/preview-statistics.js`: weighted histograms and decoded elevation statistics.
 - `js/heightmap-import/preview-raster.js`: bounded preview sampling and rendering.
 - `js/heightmap-import/preview.js`: interactive preview coordination.
+- `js/heightmap-import/seed.js`: import seed defaults, validation and random selection.
+- `js/heightmap-import/seed-controls.js`: seed input and applied-seed feedback.
 - `heightmap-encoding.css`: import-specific field styling.
 
 ## Testing
@@ -98,3 +108,5 @@ Run `node --test tuning/climate/test-heightmap-controls.mjs` to test the interfa
 Run `node --test tuning/climate/test-heightmap-image.mjs` to test image-loading behavior.
 
 Run `node --test tuning/climate/test-heightmap-preview.mjs` to test preview behavior.
+
+Run `node --test tuning/climate/test-heightmap-seed.mjs` to test seed behavior and reproducibility.

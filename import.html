@@ -121,6 +121,15 @@
                         <input type="number" id="heightmapMaximum" min="1" max="6000" step="1" value="6000" required disabled aria-describedby="heightmapMaximumHint">
                         <div id="heightmapMaximumHint" class="import-hint">White represents this elevation before terrain sculpting. Legacy encoding uses a fixed maximum of 6,000 m.</div>
                     </div>
+                    <div class="cg">
+                        <label for="heightmapSeed">Import seed</label>
+                        <div class="heightmap-seed-row">
+                            <input type="number" id="heightmapSeed" min="0" max="2147483645" step="1" value="1234" required aria-describedby="heightmapSeedHint heightmapAppliedSeed">
+                            <button type="button" id="heightmapRandomSeed" class="og-btn" aria-label="Generate a new random import seed">Randomize</button>
+                        </div>
+                        <div id="heightmapSeedHint" class="import-hint">Changes apply on Import. Reapply retains the previous seed.</div>
+                        <div id="heightmapAppliedSeed" class="import-hint" role="status">Applied seed: —</div>
+                    </div>
                     <div class="import-hint">Select Import to apply these settings. Reapply only changes terrain sculpting.</div>
                 </div>
                 <div class="cg">

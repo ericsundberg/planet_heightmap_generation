@@ -71,3 +71,20 @@
     font-variant-numeric: tabular-nums;
     margin-bottom: var(--space-2);
 }
+
+.heightmap-seed-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-2);
+    align-items: center;
+    margin-bottom: var(--space-2);
+}
+
+.heightmap-seed-row input {
+    min-width: 0;
+}
+
+.heightmap-seed-row .og-btn {
+    padding: 0 var(--space-2);
+    font-size: 12px;
+}

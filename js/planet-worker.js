@@ -16,6 +16,7 @@ import { applyPlatePhysics } from './plate-physics.js';
 import { DETAIL_NOISE_DAMPEN_STRENGTH } from './terrain-config.js';
 import { elevToHeightKm } from './color-map.js';
 import { sampleHeightmap } from './heightmap-import/sampling.js';
+import { validateImportSeed } from './heightmap-import/seed.js';
 import { buildPresentPlates, classifyBoundaries, arrowAnchors, cellLandNow, motionsOf } from '../v2/js/present/plates.js';
 import { presentLayout } from '../v2/js/present/layout.js';
 import { presentWorld, presentTerrainMesh, presentGroundOf, presentTerrainOverrides, uneditedLayout } from '../v2/js/present/world.js';
@@ -216,7 +217,7 @@ function importGround(data, again = false) {
     const t0 = performance.now();
     if (!again) {
         progress(0, 'Building sphere mesh…');
-        const seed = data.seed ?? Math.floor(Math.random() * SEED_MAX);
+        const seed = validateImportSeed(data.seed);
         const { mesh, r_xyz } = buildSphere(data.N, data.jitter, makeRng(seed));
         progress(25, 'Sampling heightmap…');
         W = { mesh, r_xyz, seed, imported: sampleHeightmap(mesh, r_xyz, data.grayscale, data.imageWidth, data.imageHeight, data.heightmapEncoding) };

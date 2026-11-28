@@ -17,6 +17,7 @@ import { CLIMATE_LAYERS } from '../v2/js/evolution/climate-view.js';
 import { FARMING_LAYERS } from '../v2/js/evolution/farming-view.js';
 import { detailFromSlider } from './detail-scale.js';
 import { initHeightmapControls } from './heightmap-import/controls.js';
+import { initImportSeedControls } from './heightmap-import/seed-controls.js';
 import { initImageLoader } from './heightmap-import/image-loader.js';
 import { initHeightmapPreview } from './heightmap-import/preview.js';
 import { showBuildError, describeFailure, holdControls } from './build-error.js';
@@ -70,6 +71,7 @@ function received(msg) {
     const sh = msg.shared;
     world = { version: ++version, seed: msg.seed, tMesh: meshFromArrays(sh.mesh), meshArrays: sh.mesh, heightKm: sh.heightKm, shade: sh.shade, finishJob: sh.finish, fin: null, finishing: null, problem: null, n: sh.mesh.numCells };
     building = null; dirty = true;
+    seedControls.markApplied(world.seed);
     pv.forget();                                         // (the old world's finished moment let go)
     importBtn.disabled = !imageLoader.raster; importBtn.textContent = 'Import';
     reapplyBtn.classList.remove('spinning');
@@ -136,6 +138,7 @@ pv.onPointer((e) => {
 // ── the heightmap: the file, its preview, Import (Earth's at first) ──
 const importBtn = $('importBtn');
 const encodingControls = initHeightmapControls();
+const seedControls = initImportSeedControls();
 const imageLoader = initImageLoader({ canSelect: () => !building });
 initHeightmapPreview({ getRaster: () => imageLoader.raster, controls: encodingControls });
 importBtn.addEventListener('click', () => {
@@ -143,12 +146,14 @@ importBtn.addEventListener('click', () => {
     const { gray, width: grayW, height: grayH } = imageLoader.raster;
     const heightmapEncoding = encodingControls.read();
     if (!heightmapEncoding) return;
+    const seed = seedControls.read();
+    if (seed === null) return;
     building = 'import'; finisher.cancel();
     importBtn.disabled = true; importBtn.textContent = 'Importing…';
     reapplyBtn.disabled = true; reapplyBtn.classList.remove('ready');
     overlay.show(); panel.collapse();
     const g = new Uint8Array(gray);                                 // (a copy: the worker is handed it)
-    worker.postMessage({ cmd: 'importHeightmap', shared: true, N: detailFromSlider(v('sN')), jitter: +($('sJ')?.value ?? 0.75), grayscale: g, imageWidth: grayW, imageHeight: grayH, heightmapEncoding, ...sculpt() }, [g.buffer]);
+    worker.postMessage({ cmd: 'importHeightmap', shared: true, N: detailFromSlider(v('sN')), jitter: +($('sJ')?.value ?? 0.75), grayscale: g, imageWidth: grayW, imageHeight: grayH, heightmapEncoding, seed, ...sculpt() }, [g.buffer]);
 });
 void imageLoader.loadDefault();
 
