@@ -17,7 +17,7 @@ export class DetailService {
     constructor(n) { this.n = Math.max(1, n); this.workers = []; this.idle = []; this.queue = []; this.jobs = new Map(); this.next = 1; this.sources = new WeakMap(); }
 
     /** Whether a detailed moment can be drawn finer: one made before the drivers were (a planet file from before) cannot. */
-    static can(fin) { return !!fin?.raster?.drivers; }
+    static can(fin) { return !!fin?.raster && (!!fin.raster.drivers || fin.preserveTerrain === true); }
 
     /** The moment's source, once per moment. */
     source(fin, seed) {

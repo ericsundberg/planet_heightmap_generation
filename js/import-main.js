@@ -94,7 +94,7 @@ async function finish(w) {
     try {
         const res = await finisher.finish({ ...w.finishJob, mesh: w.meshArrays, cells: w.n, width: finishWidth(w.n), climateOptions: climateOptions() }, { onStage, onProgress, keep: false });
         if (world !== w) return;
-        w.fin = { cells: w.n, raster: res.raster, rivers: res.rivers, climate: res.climate, stats: res.stats };
+        w.fin = { cells: w.n, raster: res.raster, rivers: res.rivers, climate: res.climate, stats: res.stats, preserveTerrain: w.finishJob.preserveTerrain === true };
         console.info(`[import] finished in ${((performance.now() - started) / 1000).toFixed(1)} s`);
     } catch (err) {
         if (err.name === 'AbortError' || world !== w) return;
