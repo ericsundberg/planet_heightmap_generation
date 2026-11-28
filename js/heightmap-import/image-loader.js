@@ -22,6 +22,7 @@ export function initImageLoader({ root = document, canSelect = () => true } = {}
         nameField.textContent = name;
         status.textContent = 'Opening image…';
         progress.hidden = false;
+        input.dispatchEvent(new Event('heightmap-raster-change'));
     }
 
     function ready(image, next) {
@@ -60,6 +61,7 @@ export function initImageLoader({ root = document, canSelect = () => true } = {}
             input.disabled = false;
             progress.hidden = true;
             button.disabled = !raster || !canSelect();
+            input.dispatchEvent(new Event('heightmap-raster-change'));
         }
     }
 

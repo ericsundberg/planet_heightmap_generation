@@ -52,3 +52,22 @@
         display: none;
     }
 }
+
+.heightmap-preview-panel {
+    margin-bottom: var(--space-2);
+}
+
+.heightmap-preview-panel select {
+    min-height: var(--size-touch);
+    border-color: var(--muted);
+}
+
+.heightmap-preview-stats {
+    color: var(--ink);
+    font-size: 12px;
+    line-height: 1.6;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+    margin-bottom: var(--space-2);
+}

@@ -41,6 +41,11 @@ see [shared.md](shared.md). Back to the [README](../README.md).
   and adjustable from 1 to 6,000 m in linear mode.
 - **Choose image**: opens and prepares an image locally. A loading indicator and status message remain visible
   during preparation. Failed images produce an error and cannot be imported. Choose another image or retry.
+- **Preview**: view the decoded grayscale image, land/water classification or physical elevation. The land/water
+  preview is selected by default. Statistics use every source pixel, weighted by latitude, while the preview
+  uses a bounded raster. Changes to elevation settings update the preview without running the simulation.
+  Elevation brightness uses a fixed 0 to 6,000 m scale. Statistics describe the source before mesh sampling
+  and terrain sculpting, not the finished planet.
 - **Detail**: how finely the image is laid onto the sphere, from Coarse to Fine (204,000 regions by default).
 - **Import**: applies the selected image and elevation settings to a new simulation.
 - **Terrain sculpting**: Terrain warp, Smoothing and Ridge sharpening shape the image; Glacial, Hydraulic and Thermal
@@ -79,6 +84,9 @@ The implementation is separated into:
 - `js/heightmap-import/controls.js`: interface controls and selected settings.
 - `js/heightmap-import/image-raster.js`: grayscale extraction and preview preparation.
 - `js/heightmap-import/image-loader.js`: image loading, progress feedback and error handling.
+- `js/heightmap-import/preview-statistics.js`: weighted histograms and decoded elevation statistics.
+- `js/heightmap-import/preview-raster.js`: bounded preview sampling and rendering.
+- `js/heightmap-import/preview.js`: interactive preview coordination.
 - `heightmap-encoding.css`: import-specific field styling.
 
 ## Testing
@@ -88,3 +96,5 @@ Run `node --test tuning/climate/test-heightmap-import.mjs` to test the conversio
 Run `node --test tuning/climate/test-heightmap-controls.mjs` to test the interface control logic.
 
 Run `node --test tuning/climate/test-heightmap-image.mjs` to test image-loading behavior.
+
+Run `node --test tuning/climate/test-heightmap-preview.mjs` to test preview behavior.

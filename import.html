@@ -83,8 +83,21 @@
                 </div>
                 <div id="importLoadStatus" class="import-load-status" role="status" aria-atomic="true"></div>
                 <progress id="importLoadProgress" class="import-load-progress" aria-label="Image preparation progress" hidden></progress>
-                <canvas id="importPreview" class="import-preview" style="display:none"></canvas>
-                <div id="importDims" class="import-dims" style="display:none"></div>
+                <div id="heightmapPreviewPanel" class="heightmap-preview-panel" hidden>
+                    <div class="cg">
+                        <label for="heightmapPreviewMode">Preview</label>
+                        <select id="heightmapPreviewMode">
+                            <option value="source">Grayscale</option>
+                            <option value="mask" selected>Land / water</option>
+                            <option value="elevation">Elevation</option>
+                        </select>
+                    </div>
+                    <canvas id="importPreview" class="import-preview" style="display:none" aria-label="Decoded heightmap preview"></canvas>
+                    <div id="importDims" class="import-dims" style="display:none"></div>
+                    <div id="heightmapPreviewLegend" class="import-hint"></div>
+                    <div id="heightmapPreviewStats" class="heightmap-preview-stats"></div>
+                    <div class="import-hint">Source statistics before mesh sampling and sculpting. Assumes a full-globe equirectangular image.</div>
+                </div>
                 <div class="import-hint">Use a 2:1 equirectangular greyscale image. Brighter land represents higher elevation.</div>
                 <div id="importExpect" class="import-expect" style="display:none">Your heightmap will be projected onto a 3D sphere with full climate simulation — wind patterns, precipitation, temperature, and biome classification — computed automatically.</div>
                 <div class="heightmap-encoding">

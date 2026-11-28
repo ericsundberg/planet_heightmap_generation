@@ -13,9 +13,10 @@ export function initHeightmapControls(root = document) {
         maximum.disabled = mode.value === 'legacy';
     }
 
-    function read() {
-        if (!seaInput.reportValidity()) return null;
-        if (!maximum.disabled && !maximum.reportValidity()) return null;
+    function read(report = true) {
+        const valid = field => report ? field.reportValidity() : field.validity.valid;
+        if (!valid(seaInput)) return null;
+        if (!maximum.disabled && !valid(maximum)) return null;
         return normalizeImportOptions({
             mode: mode.value,
             seaLevel: seaInput.valueAsNumber,

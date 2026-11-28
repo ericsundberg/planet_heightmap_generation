@@ -18,6 +18,7 @@ import { FARMING_LAYERS } from '../v2/js/evolution/farming-view.js';
 import { detailFromSlider } from './detail-scale.js';
 import { initHeightmapControls } from './heightmap-import/controls.js';
 import { initImageLoader } from './heightmap-import/image-loader.js';
+import { initHeightmapPreview } from './heightmap-import/preview.js';
 import { showBuildError, describeFailure, holdControls } from './build-error.js';
 import { state } from './state.js';
 import { sliderTooltip, detailWarning, redrawFoldedSliders, sidePanel, buildOverlay } from './page-chrome.js';
@@ -136,6 +137,7 @@ pv.onPointer((e) => {
 const importBtn = $('importBtn');
 const encodingControls = initHeightmapControls();
 const imageLoader = initImageLoader({ canSelect: () => !building });
+initHeightmapPreview({ getRaster: () => imageLoader.raster, controls: encodingControls });
 importBtn.addEventListener('click', () => {
     if (!imageLoader.raster || building) return;
     const { gray, width: grayW, height: grayH } = imageLoader.raster;
