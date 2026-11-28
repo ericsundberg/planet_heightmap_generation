@@ -51,7 +51,7 @@ self.onmessage = async ({ data }) => {
         keepOnlyTerrainMesh(...(mesh ? [] : [cells]), ...ladderCells(sim.numCells, cells));   // (another detail's mesh goes: one fine mesh at a time; the coarser ones its carving climbs stay)
         const pool = surface ? null : await TerrainPool.create(sim, poolSize);
         const own = mesh && surface ? { mesh, surface: () => surface } : {};
-        const out = await finishPlanet({ frame, simMesh: sim, seed, cells, pool, closePool: !!pool, climateOptions, driversWidth: driverWidth(width), onStage: stage => self.postMessage({ type: 'stage', id, stage }),
+        const out = await finishPlanet({ frame, preserveTerrain: data.preserveTerrain === true, simMesh: sim, seed, cells, pool, closePool: !!pool, climateOptions, driversWidth: driverWidth(width), onStage: stage => self.postMessage({ type: 'stage', id, stage }),
             ...own, ...(data.terrain ? { cfg: terrainConfig(data.terrain) } : {}), ...(data.finish ? { F: { ...FINISH, ...data.finish } } : {}) });
         self.postMessage({ type: 'stage', id, stage: 'picture' });
         const t0 = performance.now();
@@ -67,7 +67,7 @@ self.onmessage = async ({ data }) => {
         self.postMessage({ type: 'done', id, raster, rivers: rv, climate, stats: out.stats, ms: out.ms },
             [raster.heightM.buffer, raster.ocean.buffer, raster.water.buffer, ...farm, ...(raster.geology ? [raster.geology.rock.buffer, ...(raster.geology.rec ? [raster.geology.rec.buffer] : []), ...(raster.geology.deposits ? [raster.geology.deposits.cells.buffer, raster.geology.deposits.data.buffer, raster.geology.deposits.land.buffer] : [])] : []), rv.start.buffer, rv.lat.buffer, rv.lon.buffer, rv.q.buffer, rv.season.buffer,
                 ...(rv.regime ? [rv.regime.buffer, rv.floodFrom.buffer, rv.floodTo.buffer, rv.farFed.buffer] : []), ...climateTransfers(climate),
-                ...DRIVER_FIELDS.map(k => raster.drivers[k].buffer)]);
+                ...(raster.drivers ? DRIVER_FIELDS.map(k => raster.drivers[k].buffer) : [])]);
     } catch (err) {
         self.postMessage({ type: 'error', id, message: err?.stack ?? String(err) });
     }

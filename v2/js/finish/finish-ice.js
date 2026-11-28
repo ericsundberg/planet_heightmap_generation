@@ -113,7 +113,7 @@ export function lastIceAge(ctx, F) {
             const v = noise.fbm(xyz[3 * c] * sf, xyz[3 * c + 1] * sf, xyz[3 * c + 2] * sf, 2, 0.5) * 1.6 - 0.15;
             if (v > 0) d += F.scourKm * show * smooth(0.4, 1.4, H[c]) * Math.min(1, v / 0.6);
         }
-        z[c] -= d;
+        if (!ctx.preserveTerrain) z[c] -= d;
         load[c] = 0.3 * H[c];                                         // (ρ_ice / ρ_mantle × thickness)
     }
     // moraines on the first land past the ice, outwash plains a little beyond
@@ -129,11 +129,11 @@ export function lastIceAge(ctx, F) {
         if (!(past[c] < 60)) continue;
         till[c] = Math.round(255 * (1 - past[c] / 60));
         const ridge = F.moraineKm * Math.exp(-((past[c] / Math.max(6, edgeKm)) ** 2)), plain = 0.4 * F.moraineKm * (1 - past[c] / 60);
-        z[c] += Math.max(ridge, plain);
+        if (!ctx.preserveTerrain) z[c] += Math.max(ridge, plain);
     }
     // the rebound still to come: the ice's weight, spread by the lithosphere
     const loadG = grid.blur(grid.average(lat, ctx.lon, load), F.reboundKm);
-    for (let c = 0; c < n; c++) { const L = grid.at(loadG, lat[c], ctx.lon[c]); if (L > 0) z[c] -= F.reboundLeft * L; }
+    for (let c = 0; c < n; c++) { const L = grid.at(loadG, lat[c], ctx.lon[c]); if (!ctx.preserveTerrain && L > 0) z[c] -= F.reboundLeft * L; }
     let sheets = 0;
     for (const a of sizes) if (a >= F.iceSheetKm2[1] * 0.3) sheets++;
     return { ice, margin, till, iceKm2: iceCells * cellKm2, sheets, H, S };

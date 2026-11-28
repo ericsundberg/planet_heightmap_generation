@@ -143,15 +143,15 @@
             </div>
         </details>
         <details class="section is-land">
-            <summary>Terrain sculpting <span class="tip" data-tip="Control initial terrain shaping and background erosion. Adjust settings and select Reapply.">?</span></summary>
+            <summary>Terrain sculpting <span class="tip" data-tip="Preserve source elevations or enable terrain shaping and erosion. Adjust settings and select Reapply.">?</span></summary>
             <div class="section-body">
                 <label class="toggle-label heightmap-preserve-toggle">
                     <input type="checkbox" id="heightmapPreserveInitial" checked aria-describedby="heightmapPreserveHint">
                     <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
-                    <span>Preserve initial terrain</span>
+                    <span>Preserve source terrain</span>
                 </label>
                 <div class="import-hint" id="heightmapPreserveHint">
-                    Skip initial procedural shaping. Background erosion and hydrology may still modify elevations.
+                    Keep sampled elevations unchanged throughout climate and hydrology calculations.
                     Applies on Import or Reapply.
                 </div>
                 <div class="cg">

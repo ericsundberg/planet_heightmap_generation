@@ -15,6 +15,7 @@
 // In m³/s, km, mm: the same rivers at every terrain detail, more of their bends on the finer.
 
 import { MinHeap } from '../core/min-heap.js';
+import { fixedBasinBalance } from './fixed-terrain.js';
 import { flatKey } from '../terrain/carve.js';
 
 const SEC_PER_YEAR = 3.156e7, R = 6371;
@@ -135,6 +136,7 @@ export function fillSeaBasins(mesh, z, ocean, F) {
 export function hydrology(ctx, F) {
     const { mesh, z, ocean, runoff, pet, rain, wetMonths } = ctx, n = mesh.numCells, { adjOffset, adjList, xyz } = mesh;
     const cellKm2 = 4 * Math.PI * R * R / n, EPS = 1e-4;
+    const preserveTerrain = ctx.preserveTerrain === true;
     // ── the priority flood from the sea: each land cell's spill level (fill), its order, the way it was reached ──
     const fill = new Float32Array(n), rank = new Int32Array(n).fill(-1), parent = new Int32Array(n).fill(-1), order = new Int32Array(n);
     const heap = new MinHeap(1 << 16);
@@ -234,6 +236,7 @@ export function hydrology(ctx, F) {
     const cutAt = new Float32Array(n).fill(Infinity);
     const lower = (y, level) => { if (z[y] > level) { const d = z[y] - level; cutCells++; cutKm3 += d * cellKm2; if (d > cutMaxKm) cutMaxKm = d; z[y] = level; if (level < cutAt[y]) cutAt[y] = level; } };
     const cut = (x, level, ground = groundZ, exitAt = null) => {
+        if (preserveTerrain) throw new Error("Unexpected gorge cutting in preserved terrain");
         // (below sea level only to open a small trapped sea into the ocean nearby — its cut through dry land at most
         // seaCutKm long; further, the sea would wind inland down the gorge: then the gorge stops at sea level)
         if (level < 0) {
@@ -286,8 +289,8 @@ export function hydrology(ctx, F) {
         // water balance allows, and is never cut through to its floor, which no gorge could drain)
         const sea = !!ctx.seaBasin && cells.some(c => ctx.seaBasin[c]);
         const origin = sea || glacial >= 0.5 * cells.length || tect >= F.lakeTectonicShare * cells.length || !ctx.tectonic;
-        const lake = origin && cells.length * cellKm2 >= F.lakeMinKm2 && cells.length >= 2 && (L - deepest) * 1000 >= F.lakeMinDepthM;
-        if (!origin && ctx.fillHollows) laterCuts.push(id);
+        const lake = preserveTerrain || origin && cells.length * cellKm2 >= F.lakeMinKm2 && cells.length >= 2 && (L - deepest) * 1000 >= F.lakeMinDepthM;
+        if (!preserveTerrain && !origin && ctx.fillHollows) laterCuts.push(id);
         // (old: a hollow of the tectonic surface, glaciated or not; the ice age's own hollows are young)
         hollows.push({ cells, level: L, outlet, deepCell, floor: deepest, lake, inflow: 0, seasonW: 0, area: 0, glacial: glacial >= 0.5 * cells.length, old: sea || (!!ctx.tectonic && tect >= F.lakeTectonicShare * cells.length), sea });
     }
@@ -368,7 +371,19 @@ export function hydrology(ctx, F) {
                 hole = h.cells.filter(x => z[x] < 0);
                 for (const x of hole) fullHole += lakeDeficit(x) * cellKm2 * 1e3 / SEC_PER_YEAR;
             }
-            if (h.sea && h.inflow < fullHole) {
+            if (preserveTerrain) {
+                const balance = fixedBasinBalance(
+                    h.cells, z,
+                    x => lakeDeficit(x) * cellKm2 * 1e3 / SEC_PER_YEAR,
+                    h.inflow, h.level
+                );
+                level = balance.level;
+                outflow = balance.outflow;
+                h.fixedTerminal = balance.terminal;
+                kind = balance.terminal ? Water.SALT : Water.FRESH;
+                from = h.deepCell;
+                toBasins += h.inflow - outflow;
+            } else if (h.sea && h.inflow < fullHole) {
                 // short of filling it, it shrinks to where what flows in balances what evaporates — the lowest cells, as
                 // much area as its inflow keeps wet. A terminal salt sea where that is big for its river, or the basin an old
                 // sea floor deep enough (the Caspian, the Dead Sea — developer: "allow terminal salt seas"); else a salt pan,
@@ -402,7 +417,9 @@ export function hydrology(ctx, F) {
             // basin's hollows) are dry ground the rivers cross
             const id = hollow[c], water = [], seeds = [];
             // (a trapped sea full to its brim: the whole of its hole, each part of it behind a low sill too)
-            if (h.sea && kind === Water.FRESH) for (const x of hole) if (z[x] < level) seeds.push(x);
+            if (preserveTerrain) {
+                for (const x of h.cells) if (z[x] < level) seeds.push(x);
+            } else if (h.sea && kind === Water.FRESH) for (const x of hole) if (z[x] < level) seeds.push(x);
             if (kind !== Water.PAN) {
                 if (z[from] < level) seeds.push(from);
                 else for (let k = adjOffset[from]; k < adjOffset[from + 1]; k++) { const nb = adjList[k]; if (hollow[nb] === id && z[nb] < level) seeds.push(nb); }
@@ -417,13 +434,13 @@ export function hydrology(ctx, F) {
             // (a river's pond — what water a partly cut basin keeps, small for its river — cut through too: the size that
             // counts is the water left, not the basin's)
             // (a remnant of the sea keeps its water whatever its size: no gorge could drain it)
-            if (!h.sea && water.length && water.length * cellKm2 < keepKm2) { cut(h.deepCell, h.floor); level = h.floor; water.length = 0; }
+            if (!preserveTerrain && !h.sea && water.length && water.length * cellKm2 < keepKm2) { cut(h.deepCell, h.floor); level = h.floor; water.length = 0; }
             // (a remnant of the sea full to its brim keeps the water of each part of its hole — often pits scattered over a
             // lowland that spills just above sea level, and the basin's rivers run to the nearest (below). Each part is a
             // lake of its own, kept only where it is big for the basin's river, as any lake (a great river's only a huge
             // one); a smaller one its delta has filled — ground just above sea level, below — and the rivers cross it to
             // the water kept or the outlet (developer, 2026-10-27: major rivers ending in lakes "< 1% unless the lake is huge")
-            else if (h.sea && kind === Water.FRESH && water.length) {
+            else if (!preserveTerrain && h.sea && kind === Water.FRESH && water.length) {
                 const inWater = new Set(water), part = new Set(), kept = [];
                 for (const s0 of water) {
                     if (part.has(s0)) continue;
@@ -438,11 +455,13 @@ export function hydrology(ctx, F) {
                 water.length = 0;
                 for (const x of kept) water.push(x);
             }
-            if (kind === Water.SALT && !water.length) { kind = Water.PAN; h.pan = true; }
+            if (!preserveTerrain && kind === Water.SALT && !water.length) { kind = Water.PAN; h.pan = true; }
             for (const x of water) { lakeKind[x] = kind; lakeLevel[x] = level; }
-            if (h.sea ? kind === Water.FRESH : !water.length) cutPockets(h, id, c);
+            if (!preserveTerrain && (h.sea ? kind === Water.FRESH : !water.length)) cutPockets(h, id, c);
             h.kind = water.length ? kind : h.pan ? Water.PAN : Water.NONE; h.levelNow = level; h.outflow = outflow; h.fullEvap = full; h.outletIn = h.inflow;
-            q[c] = outflow; qw[c] = h.seasonW; area[c] = h.area;
+            q[c] = outflow;
+            qw[c] = preserveTerrain && h.inflow > 0 ? h.seasonW * outflow / h.inflow : h.seasonW;
+            area[c] = h.area;
             if (!(outflow > 0)) continue;
         }
         // down the bed to the next cell, losing water where it is dry (width ∝ √Q, loss ∝ width × length × aridity)
@@ -465,6 +484,7 @@ export function hydrology(ctx, F) {
     // 2026-10-15), a pan's flat floor its pan; elsewhere, what a gorge left below sea level is filled to just above it —
     // developer, "huge holes in the ground")
     for (let c = 0; c < n; c++) {
+        if (preserveTerrain) break;
         if (rank[c] < 0 || lakeKind[c] === Water.FRESH || lakeKind[c] === Water.SALT) continue;
         const h = hollow[c] >= 0 ? hollows[hollow[c]] : null;
         if (h && h.sea) {
@@ -488,7 +508,8 @@ export function hydrology(ctx, F) {
         if (!h.lake) continue;
         const cells = h.cells, dry = c => hollow[c] === hollow[h.outlet] && !lakeKind[c] && c !== h.outlet;
         const seeds = cells.filter(c => lakeKind[c]);
-        if (!seeds.length) seeds.push(h.outlet);
+        if (!seeds.length) seeds.push(h.fixedTerminal ? h.deepCell : h.outlet);
+        if (h.fixedTerminal) recv[h.deepCell] = -1;
         const hp = new MinHeap(256);
         lorder.length = 0;
         for (const s of seeds) {

@@ -1,10 +1,7 @@
-const INITIAL_CONTROLS = {
+const TERRAIN_CONTROLS = {
     terrainWarp: 'sTw',
     smoothing: 'sS',
-    ridgeSharpening: 'sRs'
-};
-
-const EROSION_CONTROLS = {
+    ridgeSharpening: 'sRs',
     glacialErosion: 'sGl',
     hydraulicErosion: 'sHEr',
     thermalErosion: 'sTEr'
@@ -20,7 +17,7 @@ export function initTerrainControls({
     preserve.checked = preserve.defaultChecked;
 
     function sync() {
-        for (const id of Object.values(INITIAL_CONTROLS)) {
+        for (const id of Object.values(TERRAIN_CONTROLS)) {
             get(id).disabled = preserve.checked;
         }
     }
@@ -30,12 +27,8 @@ export function initTerrainControls({
             preserveInitialTerrain: preserve.checked
         };
 
-        for (const [key, id] of Object.entries(INITIAL_CONTROLS)) {
+        for (const [key, id] of Object.entries(TERRAIN_CONTROLS)) {
             settings[key] = preserve.checked ? 0 : Number(get(id).value);
-        }
-
-        for (const [key, id] of Object.entries(EROSION_CONTROLS)) {
-            settings[key] = Number(get(id).value);
         }
 
         return settings;

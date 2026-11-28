@@ -225,7 +225,7 @@ function importGround(data, again = false) {
     const shared = {
         mesh: { numCells: n, xyz: copy(tm.xyz), adjOffset: copy(tm.adjOffset), adjList: copy(tm.adjList) },
         heightKm, shade, story: null, regionCell: null,
-        finish: { frame: null, simMesh: { numCells: importSim.numCells, xyz: copy(importSim.xyz), adjOffset: copy(importSim.adjOffset), adjList: copy(importSim.adjList) }, seed, surface,
+        finish: { frame: null, preserveTerrain: data.preserveInitialTerrain === true, simMesh: { numCells: importSim.numCells, xyz: copy(importSim.xyz), adjOffset: copy(importSim.adjOffset), adjList: copy(importSim.adjList) }, seed, surface,
             terrain: presentTerrainOverrides({ knobs }), finish: finishOverrides(knobs) },
     };
     progress(95, 'Done');

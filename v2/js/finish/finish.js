@@ -5,6 +5,7 @@
 // slices, everything else runs here, on a mesh of any size — 10M cells included, which only this worker holds.
 
 import { FINISH, COVER } from './finish-config.js';
+import { fixedOceanMask, assertPreservedElevations } from './fixed-terrain.js';
 import { LatLonGrid } from './finish-grid.js';
 import { closedBasins } from './finish-basins.js';
 import { depositSediment, creepByClimate, dissect } from './finish-sediment.js';
@@ -65,7 +66,10 @@ export function surfaceConfig(F, cfg) {
  *   surfaceConfig's cfg (Generate: v2/js/present/world.js presentSynthesize's `surface`); no pool is needed then
  * @returns {Promise<{mesh: Object, z: Float32Array, ocean: Uint8Array, ms: Object, stats: Object}>}
  */
-export async function finishPlanet({ frame, simMesh, seed, cells, pool = null, closePool = false, onStage = () => {}, F = FINISH, cfg = terrainConfig(), debug = false, climateOptions = {}, driversWidth = cells >= 1.5e6 ? 2048 : 1024, inspect = null, mesh: givenMesh = null, surface = null }) {
+export async function finishPlanet({ frame, simMesh, seed, cells, pool = null, closePool = false, onStage = () => {}, F = FINISH, cfg = terrainConfig(), debug = false, climateOptions = {}, driversWidth = cells >= 1.5e6 ? 2048 : 1024, inspect = null, mesh: givenMesh = null, surface = null, preserveTerrain = false }) {
+    if (preserveTerrain && (!givenMesh || !surface || frame)) {
+        throw new Error("Terrain preservation requires an imported surface");
+    }
     const ms = {}, stats = {};
     let t0 = performance.now();
     const lap = name => { const t = performance.now(); ms[name] = t - t0; t0 = t; };
@@ -87,9 +91,9 @@ export async function finishPlanet({ frame, simMesh, seed, cells, pool = null, c
     // meshes, their distances and the maps between them and to the lake sites' coarser mesh, the rivers' meander: the same
     // values, ~2 s sooner at 2.5M. Up to PREP_CELLS: at 10M their memory waits for the carve, as before)
     await new Promise(r => setTimeout(r, 0));                         // (the pool hands its jobs out first)
-    const ladder = carveLadder(simMesh, mesh, terrainMesh), broad = broadMesh(ladder, mesh, F);
+    const ladder = preserveTerrain ? null : carveLadder(simMesh, mesh, terrainMesh), broad = preserveTerrain ? null : broadMesh(ladder, mesh, F);
     let meanderV = null;
-    if (n <= PREP_CELLS) { prepareCarve(ladder, broad ? [[broad, mesh]] : []); meanderV = meanderValues(mesh, seed, F, fade); }
+    if (!preserveTerrain && n <= PREP_CELLS) { prepareCarve(ladder, broad ? [[broad, mesh]] : []); meanderV = meanderValues(mesh, seed, F, fade); }
     let surf = await surfJob;
     if (closePool) pool?.terminate();                                 // (its workers' memory back before the heavy stages)
     if (warped) pool?.forget?.(warped);
@@ -98,6 +102,7 @@ export async function finishPlanet({ frame, simMesh, seed, cells, pool = null, c
     // surface drew there — an old belt's bands, the far field's folds, a shield's grain: geology/rocks.js)
     const recCell = surf.recCell, cues = surf.cues;
     const z = surf.heightKm;
+    const preserved = preserveTerrain ? z.slice() : null;
     surf = null; warped = null;
     if (!surface) roughen(mesh, z, seed, F, fade, carveIn.lip);
     lap('surface');
@@ -180,9 +185,9 @@ export async function finishPlanet({ frame, simMesh, seed, cells, pool = null, c
     // (the tectonic surface's own hollows, where lakes may stand, read on the carving's mesh nearest tectonicHollowMeshKm
     // across: a range's troughs and a lowland's hummocks averaged away there — finish-basins.js)
     const coarse = broad ? meanOnCoarser(broad, mesh, z) : null;
-    const B = closedBasins(mesh, z, runoff, pet, pAnn, cellKm2, F, coarse && { mesh: broad, z: coarse.values, nearest: coarse.nearest });
+    const B = preserveTerrain ? { basins: 0, tectonic: null } : closedBasins(mesh, z, runoff, pet, pAnn, cellKm2, F, coarse && { mesh: broad, z: coarse.values, nearest: coarse.nearest });
     stats.closedBasins = B.basins;
-    const before = z.slice();
+    const before = preserved ?? z.slice();
     // (how cold each coast is — its warmest month at sea level: fjords where it is cold, rias where not; carve.js drownValleys)
     const [warmC, coldC] = cfg.drownColdC ?? [19, 13];
     carveIn.fjord = new Float32Array(n);
@@ -200,7 +205,7 @@ export async function finishPlanet({ frame, simMesh, seed, cells, pool = null, c
         hold[c] *= 1 - (1 - wetHold) * smooth(meanW, 2 * meanW, carveIn.rain[c]) * steep;
     }
     const settings = carveSettings({ ...cfg, carveM: E.m, carveTimeMyr: F.carveTimeMyr, carveRounds: F.carveRounds, carveValleySides: F.valleySides ?? 0 });
-    const C = carveTerrain(ladder, { ...carveIn, hold, z, sink: B.sink, base: B.base }, settings);
+    const C = preserveTerrain ? { z } : carveTerrain(ladder, { ...carveIn, hold, z, sink: B.sink, base: B.base }, settings);
     // (where flood basalt still caps the ground after the carving — its pile not cut through — for the satellite view)
     const basalt = new Uint8Array(n), lip0 = carveIn.lip;
     for (let c = 0; c < n; c++) if (carveIn.lip[c] > 0) basalt[c] = Math.round(255 * carveIn.lip[c] * smooth(0, 0.05, C.z[c] - carveIn.lipBase[c]));
@@ -212,7 +217,7 @@ export async function finishPlanet({ frame, simMesh, seed, cells, pool = null, c
     // (the dissection deeper in soft rock; and where the rivers cut into bedded cover, its walls stepped)
     let soft = null;
     if (rocks0) { soft = new Float32Array(n); const [s0, s1] = F.lithDissect; for (let c = 0; c < n; c++) soft[c] = rocks0.rock[c] ? s0 + (s1 - s0) * rocks0.hard[c] : 1; }
-    dissect(mesh, C.z, C, cellKm2, { ...F, dissectKm: E.dissectKm }, soft);
+    if (!preserveTerrain) dissect(mesh, C.z, C, cellKm2, { ...F, dissectKm: E.dissectKm }, soft);
     if (rocks0) coverStairs(C.z, before, C, rocks0, pAnn, lip0, F, seed);
     lap('rivers');
 
@@ -223,7 +228,7 @@ export async function finishPlanet({ frame, simMesh, seed, cells, pool = null, c
     const geo = frame?.coverKm ? { cut: new Uint8Array(n), cutStepKm: 0.02, alluv: new Uint8Array(n), alluvStepKm: 0.002 } : null;
     if (geo) for (let c = 0; c < n; c++) geo.cut[c] = Math.min(255, Math.max(0, Math.round((before[c] - C.z[c]) / geo.cutStepKm)));
     let zPre = geo ? C.z.slice() : null;
-    stats.deltas = depositSediment(mesh, before, C, B.sink, cellKm2, F).deltas;
+    stats.deltas = preserveTerrain ? 0 : depositSediment(mesh, before, C, B.sink, cellKm2, F).deltas;
     if (geo) for (let c = 0; c < n; c++) geo.alluv[c] = Math.min(255, Math.max(0, Math.round((C.z[c] - zPre[c]) / geo.alluvStepKm)));
     zPre = null;
     lap('sediment');
@@ -231,33 +236,33 @@ export async function finishPlanet({ frame, simMesh, seed, cells, pool = null, c
     // (none on a flood basalt's cap; less on hard rock)
     let hardC = basalt;
     if (rocks0) { hardC = new Uint8Array(n); for (let c = 0; c < n; c++) hardC[c] = Math.max(basalt[c], Math.round(255 * F.lithCreep * rocks0.hard[c])); }
-    creepByClimate(mesh, C.z, pAnn, tAnn, { ...F, creepKm: E.creepKm }, C.area, hardC);
+    if (!preserveTerrain) creepByClimate(mesh, C.z, pAnn, tAnn, { ...F, creepKm: E.creepKm }, C.area, hardC);
     hardC = null;
     rocks0 = null;                                                    // (~120 MB at 10M cells)
     lap('hillslopes');
 
     // ── F3: the last ice age ──
     onStage('ice age');
-    const I = lastIceAge({ mesh, z: C.z, lat, lon, warmSl, rain: pAnn, grid, cellKm2, seed }, F);
+    const I = lastIceAge({ mesh, z: C.z, preserveTerrain, lat, lon, warmSl, rain: pAnn, grid, cellKm2, seed }, F);
     forgetEdgeKm(mesh);
     stats.iceKm2 = I.iceKm2; stats.iceSheets = I.sheets;
     lap('ice age');
 
     // ── F4: the wind ──
     onStage('wind');
-    const W = windWork({ mesh, z: C.z, lat, lon, koppen, grid, wind, climGrid, outwash: I.margin, seed, fade, debug, tAnnual: tAnn }, F);
+    const W = windWork({ mesh, z: C.z, preserveTerrain, lat, lon, koppen, grid, wind, climGrid, outwash: I.margin, seed, fade, debug, tAnnual: tAnn }, F);
     stats.ergKm2 = W.ergKm2; stats.loessKm2 = W.loessKm2;
     lap('wind');
 
     // ── the sea: water below sea level that the open ocean reaches (fjords, sunk basins); hollows it cannot reach stay land ──
     onStage('sea');
-    let ocean = oceanMask(mesh, C.z);
+    let ocean = preserveTerrain ? fixedOceanMask(C.z) : oceanMask(mesh, C.z);
     // (an inland sea the ocean all but reaches — behind a low, short barrier — is opened into it; one left closed is a
     // remnant of the sea in a basin, for the hydrology: finish-hydro.js)
-    const straits = openStraits(mesh, C.z, ocean, F);
+    const straits = preserveTerrain ? { opened: 0, cut: 0 } : openStraits(mesh, C.z, ocean, F);
     stats.straits = straits;
     if (straits.opened) ocean = oceanMask(mesh, C.z);
-    const seaBasin = fillSeaBasins(mesh, C.z, ocean, F);
+    const seaBasin = preserveTerrain ? null : fillSeaBasins(mesh, C.z, ocean, F);
     forgetMesh(mesh); forgetEdgeKm(mesh);                             // (the carve's and the distances' caches for this mesh)
     lap('sea');
 
@@ -269,15 +274,15 @@ export async function finishPlanet({ frame, simMesh, seed, cells, pool = null, c
     const months = { at: (c, m0, M, share, arid) => { corners(climGrid, lat[c], lon[c], bi, bw); for (let j = 0; j < M; j++) { share[j] = at(monthly.share[m0 + j], c); arid[j] = at(monthly.arid[m0 + j], c); } } };
     // (across a flat, the rivers wander as the carving's did: the same meander, read where the water needs it)
     const wander = meanderV ? c => meanderV[c] : meanderAt(mesh, seed, F, fade);
-    const Hy = hydrology({ mesh, z: C.z, ocean, runoff, pet, rain: pAnn, wetMonths, ice, glaciated: I.ice, tectonic: B.tectonic, seaBasin, fillHollows: true, lat, lon, months, wander, debug }, F);
+    const Hy = hydrology({ mesh, z: C.z, preserveTerrain, ocean, runoff, pet, rain: pAnn, wetMonths, ice, glaciated: I.ice, tectonic: B.tectonic, seaBasin, fillHollows: !preserveTerrain, lat, lon, months, wander, debug }, F);
     Object.assign(stats, { water: Hy.stats });
     // (the sea again, after the rivers' gorges)
-    ocean = oceanMask(mesh, C.z);
+    if (!preserveTerrain) ocean = oceanMask(mesh, C.z);
     lap('water');
 
     // ── what the detail finer than the mesh is drawn from (finish-drivers.js; plans/V2_FINE_DETAIL_PLAN.md) ──
     onStage('detail');
-    const drivers = detailDrivers({ mesh, z: C.z, ice: I.ice, iceH: I.H, iceS: I.S, erg: W.erg, wind, climGrid, warmSl, rain: pAnn, young, frame, simMesh, cfg, seed, width: driversWidth });
+    const drivers = preserveTerrain ? null : detailDrivers({ mesh, z: C.z, ice: I.ice, iceH: I.H, iceS: I.S, erg: W.erg, wind, climGrid, warmSl, rain: pAnn, young, frame, simMesh, cfg, seed, width: driversWidth });
     lap('detail');
 
     // ── the geology (plans/V2_GEOLOGY_PLAN.md G2): what each place is made of at the surface — the history's rock column
@@ -377,6 +382,9 @@ export async function finishPlanet({ frame, simMesh, seed, cells, pool = null, c
     lap('farming');
     const flow = new Float32Array(n);
     for (let c = 0; c < n; c++) flow[c] = Math.log10(Math.max(1, Hy.area[c]));
+    if (preserveTerrain) {
+        stats.preservation = assertPreservedElevations(preserved, C.z);
+    }
     return { mesh, z: C.z, ocean, lake: Hy.lake, lakeLevel: Hy.lakeLevel, rivers: Hy.rivers, drivers, ms, stats, geology, farming,
         climate: { page: pageC, cell: { koppen: cellsClimate.koppen, tAnnual: cellsClimate.tAnnual, pAnnual: cellsClimate.pAnnual, sat, cover, stats: cellStats.stats, mottleSeed: ((seed | 0) * 0x2f71 + 0x6d) >>> 0,
             flow, young, rivers: Hy.rivers, ripSat, families: famGrid.done() } },

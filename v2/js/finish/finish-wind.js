@@ -60,7 +60,7 @@ export function windWork(ctx, F) {
         ergKm2 += e * cellKm2;
         if (erg) erg[c] = e;
         const zs = grid.at(fillG, lat[c], lon[c]);
-        if (zs > z[c]) z[c] += e * F.ergFill * (zs - z[c]);
+        if (!ctx.preserveTerrain && zs > z[c]) z[c] += e * F.ergFill * (zs - z[c]);
         if (!(show > 0)) continue;
         // the wind: its mean direction, and how much it swings between the seasons (linear dunes where it does)
         let ue = windAt(ctx.wind.year[0], lat[c], lon[c]), vn = windAt(ctx.wind.year[1], lat[c], lon[c]);
@@ -73,14 +73,14 @@ export function windWork(ctx, F) {
         const along = xe * ue + yn * vn + w, across = -xe * vn + yn * ue + w;
         const transverse = dune(along / lam);
         const seif = dune(across / (0.6 * lam)) * (0.6 + 0.4 * smooth(-0.3, 0.3, noise.noise3D(xyz[3 * c] * warpF * 2 + 5.1, xyz[3 * c + 1] * warpF * 2, xyz[3 * c + 2] * warpF * 2)));
-        z[c] += show * e * F.duneAmpKm * ((1 - linear) * transverse + linear * seif);
+        if (!ctx.preserveTerrain) z[c] += show * e * F.duneAmpKm * ((1 - linear) * transverse + linear * seif);
     }
     // ── deflation pans in the desert plains outside the sand seas ──
     const pf = R / F.panScaleKm, panShow = fade(F.panScaleKm);
     if (panShow > 0) for (let c = 0; c < n; c++) {
         if (!(desert[c] > 0.5) || slope[c] > 3 * F.ergSlope) continue;
         const v = noise.noise3D(xyz[3 * c] * pf + 11.7, xyz[3 * c + 1] * pf + 3.1, xyz[3 * c + 2] * pf + 7.9) - 0.35;
-        if (v > 0) z[c] = Math.max(Math.min(z[c], 0.003), z[c] - panShow * F.panKm * Math.min(1, v / 0.5));
+        if (!ctx.preserveTerrain && v > 0) z[c] = Math.max(Math.min(z[c], 0.003), z[c] - panShow * F.panKm * Math.min(1, v / 0.5));
     }
     // ── loess: dust from the deserts and the outwash, carried downwind (on the grid), laid on gentle land beyond — the
     // silt mostly the outwash's and the cold deserts' (a hot desert's dust is mostly sand), kept where it is not tropical ──
@@ -114,7 +114,7 @@ export function windWork(ctx, F) {
         for (let k = adjOffset[c]; k < adjOffset[c + 1]; k++) m = Math.max(m, Math.abs(z[adjList[k]] - z[c]));
         const kept = ctx.tAnnual && F.loessWarmC ? smooth(F.loessWarmC[0], F.loessWarmC[1], ctx.tAnnual[c]) : 1;
         const t = F.loessKm * Math.min(1, L / 0.35) * smooth(0.06, 0.01, m / edgeKm) * kept;
-        if (t > 0) { z[c] += t; loessKm2 += cellKm2 * t / F.loessKm; if (loessOut) loessOut[c] = t; }
+        if (t > 0) { if (!ctx.preserveTerrain) z[c] += t; loessKm2 += cellKm2 * t / F.loessKm; if (loessOut) loessOut[c] = t; }
     }
     return { ergKm2, loessKm2, erg, loess: loessOut };
 }

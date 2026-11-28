@@ -119,25 +119,25 @@ function fixture() {
     };
 }
 
-test('default preservation disables initial sculpting only', () => {
+test('default preservation disables all terrain sculpting', () => {
     const { controls, fields } = fixture();
 
     assert.equal(fields.sTw.disabled, true);
     assert.equal(fields.sS.disabled, true);
     assert.equal(fields.sRs.disabled, true);
 
-    assert.equal(fields.sGl.disabled, false);
-    assert.equal(fields.sHEr.disabled, false);
-    assert.equal(fields.sTEr.disabled, false);
+    assert.equal(fields.sGl.disabled, true);
+    assert.equal(fields.sHEr.disabled, true);
+    assert.equal(fields.sTEr.disabled, true);
 
     assert.deepEqual(controls.read(), {
         preserveInitialTerrain: true,
         terrainWarp: 0,
         smoothing: 0,
         ridgeSharpening: 0,
-        glacialErosion: 0.5,
-        hydraulicErosion: 0.5,
-        thermalErosion: 0.5
+        glacialErosion: 0,
+        hydraulicErosion: 0,
+        thermalErosion: 0
     });
 });
 
