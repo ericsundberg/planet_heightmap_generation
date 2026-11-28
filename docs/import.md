@@ -52,9 +52,12 @@ see [shared.md](shared.md). Back to the [README](../README.md).
 - **Detail**: how finely the image is laid onto the sphere, from Coarse to Fine (204,000 regions by default).
 - **Import**: applies the selected image and elevation settings to a new simulation.
 - **Preserve source terrain**: enabled by default. Disables all terrain sculpting and subsequent elevation
-  modifications. Climate, runoff, river routing, approximate lake balance, ice diagnostics, vegetation and
+  modifications. Climate, runoff, conservative lake selection, river routing, ice diagnostics, vegetation and
   farming calculations continue on the fixed terrain. Procedural relief beyond the mesh is disabled.
   All sampled cells at or below sea level retain their source water classification.
+  Hydrology uses a temporary routing surface to model narrow drainage channels without modifying physical elevations.
+  Generated lakes must satisfy the existing minimum depth, area and discharge-dependent retention requirements.
+  Virtual excavation is reported separately from physical terrain changes.
   The setting applies on Import or Reapply.
 - **Terrain sculpting**: Terrain warp, Smoothing and Ridge sharpening shape the image; Glacial, Hydraulic and Thermal
   Erosion are read by the finish's carving. All at 0 by default; detail noise and soil creep run when terrain preservation is disabled.
@@ -104,7 +107,7 @@ The implementation is separated into:
 - `js/heightmap-import/seed-controls.js`: seed input and applied-seed feedback.
 - `js/heightmap-import/shape.js`: initial terrain shaping and optional preservation.
 - `js/heightmap-import/terrain-controls.js`: preservation toggle and terrain settings.
-- `v2/js/finish/fixed-terrain.js`: fixed water classification, basin balance and exact elevation auditing.
+- `v2/js/finish/fixed-terrain.js`: fixed water classification and exact elevation auditing.
 - `heightmap-encoding.css`: import-specific field styling.
 
 ## Testing
@@ -123,6 +126,10 @@ Run `node --test tuning/climate/test-heightmap-preservation.mjs` to test initial
 
 Preserved imports are checked for exact mesh-level elevation equality at the end of the finish pipeline.
 Raster interpolation, mesh resolution and the source image encoding still limit geographic fidelity.
-Lake balance is approximate, and the existing sea-seeded routing model has limitations on land-only worlds.
+Lake selection and virtual drainage are approximate. A virtual channel represents drainage that the imported mesh
+cannot necessarily resolve. The existing sea-seeded routing model has limitations on land-only worlds.
 
 Run `node --test tuning/climate/test-heightmap-finish.mjs` for finished preservation tests.
+
+Run `node --test tuning/climate/test-heightmap-hydrology.mjs` for conservative hydrology regression tests.
+Run `node tuning/climate/diagnose-fixed-earth.mjs` to assess generated lake coverage on reference Earth.

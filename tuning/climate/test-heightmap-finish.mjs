@@ -12,7 +12,6 @@ import { plainCarveInputs } from '../../v2/js/terrain/synthesize.js';
 
 import {
     fixedOceanMask,
-    fixedBasinBalance,
     assertPreservedElevations
 } from '../../v2/js/finish/fixed-terrain.js';
 
@@ -60,51 +59,6 @@ test('preservation audit rejects invalid elevations', () => {
             Float32Array.of(0, 1)
         )
     );
-});
-
-test('an overflowing basin retains its spill elevation', () => {
-    const z = Float32Array.of(0.1, 0.2, 0.3);
-    const original = z.slice();
-
-    const result = fixedBasinBalance(
-        [0, 1, 2], z, () => 10, 50, 0.4
-    );
-
-    assert.deepEqual(result, {
-        level: 0.4,
-        outflow: 20,
-        terminal: false
-    });
-
-    assert.deepEqual(z, original);
-});
-
-test('a dry basin retains water rather than carving an outlet', () => {
-    const z = Float32Array.of(0.1, 0.2, 0.3);
-    const original = z.slice();
-
-    const result = fixedBasinBalance(
-        [0, 1, 2], z, () => 10, 20, 0.4
-    );
-
-    assert.equal(result.terminal, true);
-    assert.equal(result.outflow, 0);
-    assert.ok(result.level > z[1]);
-    assert.ok(result.level < z[2]);
-
-    assert.deepEqual(z, original);
-});
-
-test('a basin without inflow does not gain water', () => {
-    const z = Float32Array.of(0.1, 0.2);
-
-    const result = fixedBasinBalance(
-        [0, 1], z, () => 10, 0, 0.4
-    );
-
-    assert.equal(result.level, z[0]);
-    assert.equal(result.outflow, 0);
-    assert.equal(result.terminal, true);
 });
 
 test('the full finish pipeline preserves an imported surface', async () => {
